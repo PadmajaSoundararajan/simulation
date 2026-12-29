@@ -5,6 +5,11 @@ Serves frontend and handles /step/<stage_id> API endpoints
 
 Scope: M5-F8 only (11 stages)
 Excluded: R1-R4, M1-M4 (return 404 or redirect to m5)
+
+Routing:
+  /               -> index.html
+  /step/<id>      -> index.html (HTML view)
+  /api/step/<id>  -> JSON response
 """
 
 import os
@@ -59,9 +64,32 @@ class TwinHTTPHandler(SimpleHTTPRequestHandler):
         parsed = urlparse(self.path)
         path = parsed.path.rstrip('/')
 
-        # API: /step/<stage_id>
+        # Root path -> serve index.html
+        if path == '' or path == '/':
+            self.serve_index_html()
+            return
+
+        # /step/<stage_id> -> serve index.html (HTML view)
         if path.startswith('/step/'):
-            self.handle_step(path[6:])  # Remove '/step/' prefix
+            stage_id = path[6:].lower().strip()
+            # Check excluded stages -> redirect to m5
+            if stage_id in EXCLUDED_STAGES:
+                self.send_response(302)
+                self.send_header('Location', '/step/m5')
+                self.end_headers()
+                return
+            # Valid stage -> serve index.html
+            if stage_id in VALID_STAGES:
+                self.serve_index_html()
+                self.log_visit(stage_id, 'html_view')
+                return
+            # Invalid stage -> 404
+            self.send_error(404, f'Invalid stage: {stage_id}')
+            return
+
+        # API: /api/step/<stage_id> -> JSON response
+        if path.startswith('/api/step/'):
+            self.handle_api_step(path[10:])  # Remove '/api/step/' prefix
             return
 
         # API: /stages - List all valid stages
@@ -81,17 +109,33 @@ class TwinHTTPHandler(SimpleHTTPRequestHandler):
         # Serve static files from web directory
         super().do_GET()
 
-    def handle_step(self, stage_id: str):
-        """Handle /step/<stage_id> endpoint"""
+    def serve_index_html(self):
+        """Serve the main index.html file"""
+        index_path = WEB_DIR / 'index.html'
+        if not index_path.exists():
+            self.send_error(404, 'index.html not found')
+            return
+
+        self.send_response(200)
+        self.send_header('Content-Type', 'text/html; charset=utf-8')
+        self.send_header('Cache-Control', 'no-cache')
+        self.end_headers()
+
+        with open(index_path, 'rb') as f:
+            self.wfile.write(f.read())
+
+    def handle_api_step(self, stage_id: str):
+        """Handle /api/step/<stage_id> endpoint (JSON response)"""
         stage_id = stage_id.lower().strip()
 
         # Check if excluded stage (redirect to m5)
         if stage_id in EXCLUDED_STAGES:
-            self.send_response(302)
-            self.send_header('Location', '/step/m5')
-            self.send_header('X-Redirect-Reason', f'Stage {stage_id} excluded, redirecting to m5')
-            self.end_headers()
-            self.log_visit(stage_id, 'redirect_to_m5')
+            self.send_json({
+                'redirect': True,
+                'target': 'm5',
+                'reason': f'Stage {stage_id} excluded, use m5'
+            })
+            self.log_visit(stage_id, 'api_redirect')
             return
 
         # Check if valid stage
@@ -100,7 +144,7 @@ class TwinHTTPHandler(SimpleHTTPRequestHandler):
                 'valid_stages': VALID_STAGES,
                 'hint': 'Use /stages to see all valid stages'
             })
-            self.log_visit(stage_id, 'invalid')
+            self.log_visit(stage_id, 'api_invalid')
             return
 
         # Valid stage - return stage info
@@ -120,7 +164,7 @@ class TwinHTTPHandler(SimpleHTTPRequestHandler):
         }
 
         self.send_json(response)
-        self.log_visit(stage_id, 'ok')
+        self.log_visit(stage_id, 'api_ok')
 
     def send_json(self, data: dict, status: int = 200):
         """Send JSON response"""
@@ -171,7 +215,7 @@ def run_server(host: str = DEFAULT_HOST, port: int = DEFAULT_PORT):
 
     print(f'''
 ============================================================
-       Package Journey Digital Twin - Phase 1
+       Package Journey Digital Twin - Phase 2
 ============================================================
   Server running at: http://{host}:{port}
   Web directory:     {str(WEB_DIR)}
@@ -179,10 +223,11 @@ def run_server(host: str = DEFAULT_HOST, port: int = DEFAULT_PORT):
   Excluded stages:   R1-R4, M1-M4 (redirect to M5)
 ------------------------------------------------------------
   Endpoints:
-    GET /              - Frontend UI
-    GET /step/<id>     - Stage info (m5-f8)
-    GET /stages        - List all stages
-    GET /health        - Health check
+    GET /              - Frontend UI (HTML)
+    GET /step/<id>     - Stage view (HTML)
+    GET /api/step/<id> - Stage info (JSON)
+    GET /stages        - List all stages (JSON)
+    GET /health        - Health check (JSON)
 ------------------------------------------------------------
   Press Ctrl+C to stop
 ============================================================

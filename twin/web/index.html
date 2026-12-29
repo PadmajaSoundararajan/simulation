@@ -2,220 +2,222 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Package Journey Digital Twin | M5-F8</title>
-  <style>
-    * {
-      margin: 0;
-      padding: 0;
-      box-sizing: border-box;
-    }
-
-    html, body {
-      height: 100%;
-      overflow: hidden;
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-      background: #0f0f1a;
-      color: #fff;
-    }
-
-    .app-container {
-      display: flex;
-      height: 100vh;
-    }
-
-    .scene-container {
-      flex: 1;
-      position: relative;
-      background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
-    }
-
-    .ui-container {
-      width: 420px;
-      padding: 20px;
-      background: #1a1a2e;
-      border-left: 1px solid rgba(255,255,255,0.1);
-      overflow-y: auto;
-    }
-
-    .scene-overlay {
-      position: absolute;
-      top: 20px;
-      left: 20px;
-      z-index: 10;
-    }
-
-    .scene-title {
-      font-size: 24px;
-      font-weight: 700;
-      margin-bottom: 4px;
-    }
-
-    .scene-subtitle {
-      font-size: 14px;
-      color: #888;
-    }
-
-    .loading-indicator {
-      position: absolute;
-      top: 50%;
-      left: 50%;
-      transform: translate(-50%, -50%);
-      text-align: center;
-      color: #888;
-    }
-
-    .loading-spinner {
-      width: 48px;
-      height: 48px;
-      border: 3px solid rgba(108, 92, 231, 0.3);
-      border-top-color: #6c5ce7;
-      border-radius: 50%;
-      animation: spin 1s linear infinite;
-      margin: 0 auto 16px;
-    }
-
-    @keyframes spin {
-      to { transform: rotate(360deg); }
-    }
-
-    .keyboard-hints {
-      position: absolute;
-      bottom: 20px;
-      left: 20px;
-      display: flex;
-      gap: 12px;
-      font-size: 12px;
-      color: #666;
-    }
-
-    .keyboard-hints kbd {
-      display: inline-block;
-      padding: 2px 6px;
-      background: rgba(255,255,255,0.1);
-      border-radius: 3px;
-      font-family: monospace;
-    }
-
-    @media (max-width: 900px) {
-      .app-container {
-        flex-direction: column;
-      }
-
-      .ui-container {
-        width: 100%;
-        max-height: 50vh;
-      }
-    }
-  </style>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Package Journey Twin | M5-F8</title>
+  <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <div class="app-container">
-    <!-- 3D Scene Area -->
-    <div class="scene-container" id="scene-container">
-      <div class="scene-overlay">
-        <h1 class="scene-title">Package Journey Twin</h1>
-        <p class="scene-subtitle">Stages M5 → F8 | Phase 1</p>
-      </div>
+  <!-- 3D Canvas Container -->
+  <div id="scene-container"></div>
 
-      <div class="loading-indicator" id="loading-indicator">
-        <div class="loading-spinner"></div>
-        <div>Initializing scene...</div>
-      </div>
-
-      <div class="keyboard-hints">
-        <span><kbd>Space</kbd> Play/Pause</span>
-        <span><kbd>←</kbd><kbd>→</kbd> Step</span>
-        <span><kbd>R</kbd> Reset</span>
-        <span><kbd>Enter</kbd> Acknowledge</span>
-      </div>
-    </div>
-
-    <!-- UI Panel -->
-    <div class="ui-container" id="ui-container"></div>
+  <!-- Loading Overlay -->
+  <div class="loading-overlay" id="loading-overlay">
+    <div class="loading-spinner"></div>
+    <div class="loading-text" id="loading-text">Initializing exhibit...</div>
   </div>
 
   <!-- Module Scripts -->
   <script type="module">
-    import { STAGES, STAGE_MAP, HERO_PACKAGE } from './stages.js';
-    import { initScene, getScene } from './src/scene.js';
-    import { initLoader } from './src/loader.js';
-    import timeline, { initTimeline, getCurrentStage, getTimelineState } from './src/timeline.js';
-    import ui, { initUI, updateStage, updatePlayState, showAckRequired } from './src/ui.js';
-
-    // Initialize application
-    async function init() {
-      console.log('[App] Initializing Package Journey Twin');
-      console.log('[App] Hero Package:', HERO_PACKAGE);
-      console.log('[App] Stages:', STAGES.length);
-
-      // Initialize UI
-      initUI('#ui-container');
-
-      // Initialize timeline with callbacks
-      initTimeline({
-        onStageChange: (stage, state) => {
-          console.log('[App] Stage changed:', stage.id, stage.title);
-          updateStage(stage, state);
-          notifyServer(stage.id);
-        },
-        onPlayStateChange: (isPlaying) => {
-          console.log('[App] Play state:', isPlaying);
-          updatePlayState(isPlaying);
-        },
-        onComplete: () => {
-          console.log('[App] Journey complete!');
-        },
-        onAckRequired: (stage) => {
-          console.log('[App] Acknowledgment required for:', stage.id);
-          showAckRequired(stage);
-        }
-      });
-
-      // Initialize scene
-      const sceneContainer = document.getElementById('scene-container');
-      initScene(sceneContainer);
-
-      // Initialize loader
-      initLoader({ basePath: '/assets/' });
-
-      // Hide loading indicator
-      document.getElementById('loading-indicator').style.display = 'none';
-
-      // Update UI with initial stage
-      const initialState = getTimelineState();
-      updateStage(initialState.currentStage, initialState);
-
-      console.log('[App] Initialization complete');
+    // Error display helper
+    function showError(message, detail = '') {
+      console.error('[App] Error:', message, detail);
+      const overlay = document.getElementById('loading-overlay');
+      const text = document.getElementById('loading-text');
+      if (overlay && text) {
+        overlay.querySelector('.loading-spinner')?.remove();
+        text.innerHTML = `
+          <div style="color: #dc2626; font-size: 16px; font-weight: 600; margin-bottom: 8px;">Failed to initialize</div>
+          <div style="color: #666; font-size: 13px; max-width: 400px;">${message}</div>
+          ${detail ? `<div style="color: #999; font-size: 11px; margin-top: 8px; font-family: monospace;">${detail}</div>` : ''}
+        `;
+      }
     }
 
-    // Notify server of stage change
+    // Hide loading overlay
+    function hideLoading() {
+      const overlay = document.getElementById('loading-overlay');
+      if (overlay) {
+        overlay.classList.add('hidden');
+        setTimeout(() => overlay.remove(), 300);
+      }
+    }
+
+    // Global error handler
+    window.onerror = (msg, src, line, col, err) => {
+      showError(msg, `${src}:${line}:${col}`);
+      return false;
+    };
+
+    // Unhandled promise rejection handler
+    window.onunhandledrejection = (e) => {
+      showError('Unhandled promise rejection', e.reason?.message || String(e.reason));
+    };
+
+    async function init() {
+      console.log('[App] Package Journey Twin - Cinematic Diorama');
+
+      let sceneInitialized = false;
+
+      try {
+        // Step 1: Import modules
+        const { STAGES, STAGE_MAP, HERO_PACKAGE } = await import('./stages.js');
+        console.log('[App] Stages loaded:', STAGES.length);
+
+        const sceneModule = await import('./src/scene.js');
+        const { initScene, getScene, setCameraForStage } = sceneModule;
+        console.log('[App] Scene module loaded');
+
+        const { initLoader } = await import('./src/loader.js');
+        console.log('[App] Loader module loaded');
+
+        const timelineModule = await import('./src/timeline.js');
+        const timeline = timelineModule.default;
+        const { initTimeline, getTimelineState } = timelineModule;
+        console.log('[App] Timeline module loaded');
+
+        const uiModule = await import('./src/ui.js');
+        const { initUI, updateStage, updatePlayState, showAckRequired } = uiModule;
+        console.log('[App] UI module loaded');
+
+        // Step 2: Initialize 3D scene
+        const sceneContainer = document.getElementById('scene-container');
+        if (!sceneContainer) throw new Error('Scene container not found');
+
+        initScene(sceneContainer);
+        sceneInitialized = true;
+        console.log('[App] Scene initialized');
+
+        // Step 3: Hide loading immediately after scene renders
+        hideLoading();
+
+        // Step 4: Initialize loader (non-blocking)
+        try {
+          initLoader({ basePath: '/assets/' });
+        } catch (loaderErr) {
+          console.warn('[App] Loader init warning:', loaderErr);
+        }
+
+        // Step 5: Initialize UI
+        try {
+          initUI(sceneContainer);
+        } catch (uiErr) {
+          console.warn('[App] UI init warning:', uiErr);
+        }
+
+        // Step 6: Initialize timeline (may load animations)
+        try {
+          await initTimeline({
+            onStageChange: (stage, state) => {
+              console.log('[App] Stage:', stage.id);
+              try { updateStage(stage, state); } catch (e) { console.warn('[App] updateStage error:', e); }
+              try { setCameraForStage(stage.id); } catch (e) { console.warn('[App] setCameraForStage error:', e); }
+              notifyServer(stage.id);
+            },
+            onPlayStateChange: (isPlaying) => {
+              try { updatePlayState(isPlaying); } catch (e) { console.warn('[App] updatePlayState error:', e); }
+            },
+            onComplete: () => {
+              console.log('[App] Journey complete');
+              showCompletion(HERO_PACKAGE, timeline);
+            },
+            onAckRequired: (stage) => {
+              console.log('[App] ACK required:', stage.id);
+              try { showAckRequired(stage); } catch (e) { console.warn('[App] showAckRequired error:', e); }
+            },
+            onAnimationStart: () => {},
+            onAnimationEnd: () => {}
+          });
+        } catch (timelineErr) {
+          console.warn('[App] Timeline init warning:', timelineErr);
+        }
+
+        // Step 7: Set initial UI state
+        try {
+          const initialState = getTimelineState();
+          updateStage(initialState.currentStage, initialState);
+        } catch (uiStateErr) {
+          console.warn('[App] Initial UI state warning:', uiStateErr);
+        }
+
+        // Step 8: Check URL stage parameter
+        checkUrlStage(STAGE_MAP, timeline);
+
+        // Global timeline for completion button
+        window.timeline = timeline;
+
+        console.log('[App] Ready');
+
+      } catch (err) {
+        console.error('[App] Critical init error:', err);
+        if (!sceneInitialized) {
+          showError(err.message || 'Unknown initialization error', err.stack?.split('\n')[1] || '');
+        } else {
+          // Scene is running, just log the error
+          hideLoading();
+          console.error('[App] Non-critical error after scene init:', err);
+        }
+      }
+    }
+
+    function showCompletion(heroPackage, timeline) {
+      const overlay = document.createElement('div');
+      overlay.style.cssText = `
+        position: fixed;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        background: #16a34a;
+        color: white;
+        padding: 32px 48px;
+        border-radius: 12px;
+        text-align: center;
+        z-index: 1000;
+        box-shadow: 0 8px 32px rgba(0,0,0,0.2);
+      `;
+      overlay.innerHTML = `
+        <div style="font-size: 32px; font-weight: 700; margin-bottom: 8px;">DELIVERED</div>
+        <div style="font-size: 14px; opacity: 0.9;">Package ${heroPackage} complete</div>
+        <button id="reset-btn" style="
+          margin-top: 20px;
+          padding: 10px 24px;
+          border: none;
+          background: white;
+          color: #16a34a;
+          border-radius: 6px;
+          cursor: pointer;
+          font-weight: 600;
+          font-size: 14px;
+        ">Reset</button>
+      `;
+      document.body.appendChild(overlay);
+      overlay.querySelector('#reset-btn').onclick = () => {
+        overlay.remove();
+        timeline.reset();
+      };
+    }
+
     async function notifyServer(stageId) {
       try {
-        const response = await fetch(`/step/${stageId}`, { method: 'GET' });
-        if (response.ok) {
-          const data = await response.json();
-          console.log('[App] Server notified:', data);
+        await fetch(`/api/step/${stageId}`);
+      } catch (e) {
+        // Offline mode OK
+      }
+    }
+
+    function checkUrlStage(STAGE_MAP, timeline) {
+      try {
+        const path = window.location.pathname;
+        const match = path.match(/\/step\/([a-z0-9]+)/i);
+        if (match && STAGE_MAP[match[1].toLowerCase()]) {
+          timeline.jumpToStage(match[1].toLowerCase());
         }
-      } catch (err) {
-        // Server notification is optional, don't break on error
-        console.log('[App] Server notification skipped (offline mode)');
+      } catch (e) {
+        console.warn('[App] URL stage check warning:', e);
       }
     }
 
-    // Handle URL stage parameter
-    function checkUrlStage() {
-      const params = new URLSearchParams(window.location.search);
-      const stageId = params.get('stage');
-      if (stageId && STAGE_MAP[stageId]) {
-        timeline.jumpToStage(stageId);
-      }
-    }
-
-    // Start application
-    init().then(() => {
-      checkUrlStage();
-    });
+    // Start initialization
+    init();
   </script>
 </body>
 </html>

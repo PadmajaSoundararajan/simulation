@@ -1,255 +1,391 @@
 /**
- * Scene Module - WebGL Renderer, Camera, Lighting, Resize Handler
- * Offline-first: No external CDN dependencies
+ * scene.js - Warm Architectural Studio Diorama
+ * Full-bleed 3D canvas with studio lighting and camera choreography
  */
 
-let scene, camera, renderer, controls;
-let animationId = null;
+import * as THREE from '../vendor/three.module.js';
+import { OrbitControls } from '../vendor/OrbitControls.js';
+import { createHeroPackage, UPS_BROWN, UPS_GOLD } from './assets.js';
 
-// Scene configuration
-const CONFIG = {
-  backgroundColor: 0x1a1a2e,
-  cameraFov: 60,
-  cameraNear: 0.1,
-  cameraFar: 1000,
-  cameraPosition: { x: 5, y: 5, z: 10 },
-  ambientLightColor: 0xffffff,
-  ambientLightIntensity: 0.4,
-  directionalLightColor: 0xffffff,
-  directionalLightIntensity: 0.8,
-  directionalLightPosition: { x: 10, y: 20, z: 10 }
+// Scene state
+let scene, camera, renderer, controls;
+let heroPackage = null;
+let animationId = null;
+let currentCameraPreset = 'cinematic';
+
+// Camera presets for different views
+const CAMERA_PRESETS = {
+  cinematic: { position: [8, 6, 8], target: [0, 0, 0] },
+  follow_hero: { position: [2, 2, 3], target: [0, 0.5, 0] },
+  overview: { position: [0, 12, 0.1], target: [0, 0, 0] },
+  airfield: { position: [10, 4, 0], target: [0, 1, 0] },
+  sort: { position: [3, 5, 6], target: [0, 0, 0] },
+  final_mile: { position: [-2, 3, 8], target: [0, 0.5, 0] }
+};
+
+// Stage-specific camera positions
+const STAGE_CAMERAS = {
+  m5: { position: [8, 4, 5], target: [0, 1, 0] },
+  m6: { position: [4, 3, 4], target: [0, 0.5, 0] },
+  m7: { position: [5, 3, 5], target: [0, 0.5, 0] },
+  f1: { position: [4, 4, 5], target: [0, 0.5, 0] },
+  f2: { position: [0, 8, 6], target: [0, 0, 0] },
+  f3: { position: [3, 4, 4], target: [0, 0, 0] },
+  f4: { position: [3, 2, 4], target: [0, 0.8, 0] },
+  f5: { position: [3, 2, 3], target: [0, 0.8, 0] },
+  f6: { position: [4, 2, 4], target: [0, 0.5, 0] },
+  f7: { position: [2, 2, 4], target: [0, 0.5, 0] },
+  f8: { position: [2, 2, 3], target: [0, 0.5, 0] }
+};
+
+// Lerp state for smooth camera transitions
+let cameraLerp = {
+  active: false,
+  startPos: new THREE.Vector3(),
+  endPos: new THREE.Vector3(),
+  startTarget: new THREE.Vector3(),
+  endTarget: new THREE.Vector3(),
+  progress: 0,
+  duration: 1.5
 };
 
 /**
  * Initialize the 3D scene
- * @param {HTMLElement} container - DOM element to mount renderer
- * @returns {object} Scene components
  */
 export function initScene(container) {
-  // Check for Three.js availability
-  if (typeof THREE === 'undefined') {
-    console.warn('Three.js not loaded. Scene will initialize in placeholder mode.');
-    return createPlaceholderScene(container);
-  }
-
-  // Create scene
+  // Create scene with warm studio background
   scene = new THREE.Scene();
-  scene.background = new THREE.Color(CONFIG.backgroundColor);
+  scene.background = new THREE.Color(0xe9dfd0); // Warm beige
+  scene.fog = new THREE.Fog(0xe9dfd0, 15, 40);
 
   // Create camera
-  const aspect = container.clientWidth / container.clientHeight;
   camera = new THREE.PerspectiveCamera(
-    CONFIG.cameraFov,
-    aspect,
-    CONFIG.cameraNear,
-    CONFIG.cameraFar
+    45,
+    window.innerWidth / window.innerHeight,
+    0.1,
+    100
   );
-  camera.position.set(
-    CONFIG.cameraPosition.x,
-    CONFIG.cameraPosition.y,
-    CONFIG.cameraPosition.z
-  );
+  camera.position.set(8, 6, 8);
   camera.lookAt(0, 0, 0);
 
-  // Create renderer
-  renderer = new THREE.WebGLRenderer({ antialias: true });
-  renderer.setSize(container.clientWidth, container.clientHeight);
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  // Create renderer with proper settings
+  renderer = new THREE.WebGLRenderer({
+    antialias: true,
+    powerPreference: 'high-performance'
+  });
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2)); // Cap at 2 for mobile
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.2;
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+  // Style canvas for full-bleed
+  renderer.domElement.style.position = 'fixed';
+  renderer.domElement.style.top = '0';
+  renderer.domElement.style.left = '0';
+  renderer.domElement.style.width = '100vw';
+  renderer.domElement.style.height = '100vh';
+  renderer.domElement.style.zIndex = '0';
+
   container.appendChild(renderer.domElement);
 
-  // Add lighting
+  // Create OrbitControls
+  controls = new OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.05;
+  controls.minDistance = 2;
+  controls.maxDistance = 25;
+  controls.maxPolarAngle = Math.PI / 2.1; // Prevent going below ground
+  controls.target.set(0, 0, 0);
+
+  // Setup lighting
   setupLighting();
 
-  // Add placeholder geometry (Phase 1)
-  addPlaceholderGeometry();
+  // Create diorama plinth
+  createDioramaPlinth();
 
-  // Setup resize handler
-  setupResizeHandler(container);
+  // Create persistent hero package
+  heroPackage = createHeroPackage();
+  heroPackage.position.set(0, 0.5, 0);
+  scene.add(heroPackage);
+
+  // Handle resize
+  window.addEventListener('resize', onWindowResize);
 
   // Start render loop
-  startRenderLoop();
+  animate();
 
-  return { scene, camera, renderer };
+  console.log('[Scene] Initialized');
 }
 
 /**
- * Create placeholder scene when Three.js is not available
- */
-function createPlaceholderScene(container) {
-  const placeholder = document.createElement('div');
-  placeholder.className = 'scene-placeholder';
-  placeholder.innerHTML = `
-    <div style="
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      height: 100%;
-      color: #888;
-      font-family: monospace;
-    ">
-      <div style="font-size: 48px; margin-bottom: 16px;">📦</div>
-      <div>3D Scene Placeholder</div>
-      <div style="font-size: 12px; margin-top: 8px;">Three.js will be loaded in Phase 2</div>
-    </div>
-  `;
-  placeholder.style.cssText = `
-    width: 100%;
-    height: 100%;
-    background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
-  `;
-  container.appendChild(placeholder);
-  return { scene: null, camera: null, renderer: null };
-}
-
-/**
- * Setup scene lighting
+ * Setup warm studio lighting
  */
 function setupLighting() {
-  // Ambient light
-  const ambientLight = new THREE.AmbientLight(
-    CONFIG.ambientLightColor,
-    CONFIG.ambientLightIntensity
-  );
-  scene.add(ambientLight);
+  // Hemisphere light (warm fill from above, cool bounce from below)
+  const hemi = new THREE.HemisphereLight(0xfff5e6, 0x8b7355, 0.6);
+  scene.add(hemi);
 
-  // Directional light (sun)
-  const directionalLight = new THREE.DirectionalLight(
-    CONFIG.directionalLightColor,
-    CONFIG.directionalLightIntensity
-  );
-  directionalLight.position.set(
-    CONFIG.directionalLightPosition.x,
-    CONFIG.directionalLightPosition.y,
-    CONFIG.directionalLightPosition.z
-  );
-  directionalLight.castShadow = true;
-  directionalLight.shadow.mapSize.width = 2048;
-  directionalLight.shadow.mapSize.height = 2048;
-  scene.add(directionalLight);
+  // Key light (main directional light with shadows)
+  const key = new THREE.DirectionalLight(0xffffff, 1.2);
+  key.position.set(8, 12, 6);
+  key.castShadow = true;
+  key.shadow.mapSize.width = 2048;
+  key.shadow.mapSize.height = 2048;
+  key.shadow.camera.near = 0.5;
+  key.shadow.camera.far = 40;
+  key.shadow.camera.left = -15;
+  key.shadow.camera.right = 15;
+  key.shadow.camera.top = 15;
+  key.shadow.camera.bottom = -15;
+  key.shadow.bias = -0.0001;
+  scene.add(key);
 
-  // Hemisphere light for ambient variation
-  const hemiLight = new THREE.HemisphereLight(0xffeeb1, 0x080820, 0.3);
-  scene.add(hemiLight);
+  // Fill light (softer, opposite side)
+  const fill = new THREE.DirectionalLight(0xffe4c4, 0.4);
+  fill.position.set(-6, 8, -4);
+  scene.add(fill);
+
+  // Rim light (subtle back light for depth)
+  const rim = new THREE.DirectionalLight(0xffffff, 0.3);
+  rim.position.set(0, 4, -10);
+  scene.add(rim);
 }
 
 /**
- * Add placeholder geometry for Phase 1 visualization
+ * Create the diorama plinth base
  */
-function addPlaceholderGeometry() {
-  // Ground plane
-  const groundGeometry = new THREE.PlaneGeometry(50, 50);
-  const groundMaterial = new THREE.MeshStandardMaterial({
-    color: 0x2d3436,
+function createDioramaPlinth() {
+  // Main plinth top (floor)
+  const floorGeo = new THREE.BoxGeometry(16, 0.3, 12);
+  const floorMat = new THREE.MeshStandardMaterial({
+    color: 0xd4c4b0,
     roughness: 0.8
   });
-  const ground = new THREE.Mesh(groundGeometry, groundMaterial);
-  ground.rotation.x = -Math.PI / 2;
-  ground.receiveShadow = true;
-  scene.add(ground);
+  const floor = new THREE.Mesh(floorGeo, floorMat);
+  floor.position.y = -0.15;
+  floor.receiveShadow = true;
+  scene.add(floor);
 
-  // Grid helper
-  const gridHelper = new THREE.GridHelper(50, 50, 0x444444, 0x333333);
-  scene.add(gridHelper);
+  // UPS Brown fascia (sides)
+  const fasciaMat = new THREE.MeshStandardMaterial({
+    color: UPS_BROWN,
+    roughness: 0.7
+  });
 
-  // Placeholder package box
-  const boxGeometry = new THREE.BoxGeometry(1, 1, 1.5);
-  const boxMaterial = new THREE.MeshStandardMaterial({ color: 0x6c5ce7 });
-  const packageBox = new THREE.Mesh(boxGeometry, boxMaterial);
-  packageBox.position.set(0, 0.5, 0);
-  packageBox.castShadow = true;
-  packageBox.name = 'hero_package';
-  scene.add(packageBox);
-}
+  // Front fascia
+  const frontGeo = new THREE.BoxGeometry(16, 0.8, 0.1);
+  const front = new THREE.Mesh(frontGeo, fasciaMat);
+  front.position.set(0, -0.4, 6.05);
+  scene.add(front);
 
-/**
- * Setup window resize handler
- */
-function setupResizeHandler(container) {
-  const onResize = () => {
-    if (!camera || !renderer) return;
+  // Back fascia
+  const back = new THREE.Mesh(frontGeo, fasciaMat);
+  back.position.set(0, -0.4, -6.05);
+  scene.add(back);
 
-    const width = container.clientWidth;
-    const height = container.clientHeight;
+  // Side fascias
+  const sideGeo = new THREE.BoxGeometry(0.1, 0.8, 12.2);
+  const left = new THREE.Mesh(sideGeo, fasciaMat);
+  left.position.set(-8.05, -0.4, 0);
+  scene.add(left);
 
-    camera.aspect = width / height;
-    camera.updateProjectionMatrix();
+  const right = new THREE.Mesh(sideGeo, fasciaMat);
+  right.position.set(8.05, -0.4, 0);
+  scene.add(right);
 
-    renderer.setSize(width, height);
-  };
+  // Gold trim
+  const trimMat = new THREE.MeshStandardMaterial({
+    color: UPS_GOLD,
+    metalness: 0.6,
+    roughness: 0.3
+  });
 
-  window.addEventListener('resize', onResize);
+  const trimGeo = new THREE.BoxGeometry(16.2, 0.05, 0.08);
+  const frontTrim = new THREE.Mesh(trimGeo, trimMat);
+  frontTrim.position.set(0, 0.025, 6.1);
+  scene.add(frontTrim);
 
-  // Also observe container size changes
-  if (typeof ResizeObserver !== 'undefined') {
-    const resizeObserver = new ResizeObserver(onResize);
-    resizeObserver.observe(container);
+  const backTrim = new THREE.Mesh(trimGeo, trimMat);
+  backTrim.position.set(0, 0.025, -6.1);
+  scene.add(backTrim);
+
+  const sideTrimGeo = new THREE.BoxGeometry(0.08, 0.05, 12.2);
+  const leftTrim = new THREE.Mesh(sideTrimGeo, trimMat);
+  leftTrim.position.set(-8.1, 0.025, 0);
+  scene.add(leftTrim);
+
+  const rightTrim = new THREE.Mesh(sideTrimGeo, trimMat);
+  rightTrim.position.set(8.1, 0.025, 0);
+  scene.add(rightTrim);
+
+  // Floor grid lines
+  const gridMat = new THREE.MeshBasicMaterial({ color: 0xc0b0a0 });
+  for (let i = -7; i <= 7; i += 2) {
+    const lineGeo = new THREE.BoxGeometry(0.02, 0.01, 11.8);
+    const line = new THREE.Mesh(lineGeo, gridMat);
+    line.position.set(i, 0.01, 0);
+    scene.add(line);
+  }
+  for (let i = -5; i <= 5; i += 2) {
+    const lineGeo = new THREE.BoxGeometry(15.8, 0.01, 0.02);
+    const line = new THREE.Mesh(lineGeo, gridMat);
+    line.position.set(0, 0.01, i);
+    scene.add(line);
   }
 }
 
 /**
- * Start the render loop
+ * Animation loop
  */
-function startRenderLoop() {
-  function animate() {
-    animationId = requestAnimationFrame(animate);
+function animate() {
+  animationId = requestAnimationFrame(animate);
 
-    // Update controls if available
-    if (controls && controls.update) {
-      controls.update();
+  // Update camera lerp
+  if (cameraLerp.active) {
+    cameraLerp.progress += 0.016 / cameraLerp.duration;
+    if (cameraLerp.progress >= 1) {
+      cameraLerp.progress = 1;
+      cameraLerp.active = false;
     }
 
-    renderer.render(scene, camera);
+    const t = easeInOutCubic(cameraLerp.progress);
+    camera.position.lerpVectors(cameraLerp.startPos, cameraLerp.endPos, t);
+    controls.target.lerpVectors(cameraLerp.startTarget, cameraLerp.endTarget, t);
   }
-  animate();
+
+  // Update hero package tracking ring animation
+  if (heroPackage) {
+    const ring = heroPackage.getObjectByName('tracking_ring');
+    if (ring) {
+      ring.rotation.z += 0.02;
+      ring.material.emissiveIntensity = 0.3 + Math.sin(Date.now() * 0.003) * 0.2;
+    }
+  }
+
+  controls.update();
+  renderer.render(scene, camera);
 }
 
 /**
- * Stop the render loop
+ * Easing function for smooth camera transitions
  */
-export function stopRenderLoop() {
-  if (animationId !== null) {
-    cancelAnimationFrame(animationId);
-    animationId = null;
-  }
+function easeInOutCubic(t) {
+  return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 }
 
 /**
- * Get scene components
+ * Handle window resize
+ */
+function onWindowResize() {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+}
+
+/**
+ * Set camera to a preset view
+ */
+export function setCameraPreset(presetName) {
+  const preset = CAMERA_PRESETS[presetName];
+  if (!preset) return;
+
+  currentCameraPreset = presetName;
+  animateCameraTo(preset.position, preset.target);
+}
+
+/**
+ * Set camera for a specific stage
+ */
+export function setCameraForStage(stageId) {
+  const preset = STAGE_CAMERAS[stageId];
+  if (!preset) return;
+
+  animateCameraTo(preset.position, preset.target);
+}
+
+/**
+ * Animate camera to new position/target
+ */
+function animateCameraTo(position, target) {
+  cameraLerp.startPos.copy(camera.position);
+  cameraLerp.endPos.set(...position);
+  cameraLerp.startTarget.copy(controls.target);
+  cameraLerp.endTarget.set(...target);
+  cameraLerp.progress = 0;
+  cameraLerp.active = true;
+}
+
+/**
+ * Zoom camera in/out
+ */
+export function zoomCamera(direction) {
+  const factor = direction === 'in' ? 0.8 : 1.25;
+  const newPos = camera.position.clone().multiplyScalar(factor);
+
+  // Clamp distance
+  const dist = newPos.length();
+  if (dist < 2 || dist > 25) return;
+
+  animateCameraTo([newPos.x, newPos.y, newPos.z], [controls.target.x, controls.target.y, controls.target.z]);
+}
+
+/**
+ * Get the scene instance
  */
 export function getScene() {
-  return { scene, camera, renderer };
+  return scene;
 }
 
 /**
- * Dispose of scene resources
+ * Get the camera instance
  */
-export function disposeScene() {
-  stopRenderLoop();
-
-  if (renderer) {
-    renderer.dispose();
-    renderer.domElement.remove();
-  }
-
-  if (scene) {
-    scene.traverse((object) => {
-      if (object.geometry) object.geometry.dispose();
-      if (object.material) {
-        if (Array.isArray(object.material)) {
-          object.material.forEach(m => m.dispose());
-        } else {
-          object.material.dispose();
-        }
-      }
-    });
-  }
-
-  scene = null;
-  camera = null;
-  renderer = null;
+export function getCamera() {
+  return camera;
 }
 
-export default { initScene, getScene, disposeScene, stopRenderLoop };
+/**
+ * Get the hero package
+ */
+export function getHeroPackage() {
+  return heroPackage;
+}
+
+/**
+ * Get the renderer
+ */
+export function getRenderer() {
+  return renderer;
+}
+
+/**
+ * Add object to scene
+ */
+export function addToScene(object) {
+  scene.add(object);
+}
+
+/**
+ * Remove object from scene
+ */
+export function removeFromScene(object) {
+  scene.remove(object);
+}
+
+/**
+ * Dispose and cleanup
+ */
+export function disposeScene() {
+  if (animationId) {
+    cancelAnimationFrame(animationId);
+  }
+  window.removeEventListener('resize', onWindowResize);
+  if (renderer) {
+    renderer.dispose();
+  }
+  if (controls) {
+    controls.dispose();
+  }
+}
