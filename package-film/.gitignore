@@ -1,0 +1,40 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+
+# Render temp files
+render/frames/
+render/test_frames/
+
+# Environment
+.env
+.env.local
+.env.*.local
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+
+# Logs
+*.log
+npm-debug.log*
+
+# Temp files
+nul
+
+# Large assets (kept locally, not in repo)
+reference/
+public/videos/
+MASTER_PROMPT.md
+
+# Secrets
+*.pem
+*.key
+credentials.json
+secrets.json

@@ -1,0 +1,308 @@
+{
+  "meta": {
+    "unit": "ft",
+    "scale": "1 scene unit = 1 ft",
+    "overallWidth": 11.00,
+    "overallDepth": 9.00,
+    "origin": "bottom-left corner at (0, 0, 0), Y is up, Z is depth toward top of floorplan"
+  },
+
+  "airport": {
+    "runway": {
+      "x": 0,
+      "z": 7.62,
+      "width": 5.50,
+      "depth": 1.38,
+      "comment": "Top-left zone"
+    },
+    "jet": {
+      "width": 1.64,
+      "depth": 1.18,
+      "height": 0.35,
+      "estimated": true,
+      "comment": "Height estimated from render proportions"
+    },
+    "terminal": {
+      "x": 0.20,
+      "z": 6.50,
+      "width": 1.38,
+      "depth": 0.84,
+      "height": 0.98,
+      "estimated": false
+    },
+    "tower": {
+      "x": 1.80,
+      "z": 7.20,
+      "width": 0.22,
+      "depth": 0.22,
+      "height": 0.75,
+      "estimated": false
+    },
+    "hangar": {
+      "x": 2.20,
+      "z": 6.30,
+      "width": 0.72,
+      "depth": 0.79,
+      "height": 0.65,
+      "estimated": true,
+      "comment": "Height estimated"
+    }
+  },
+
+  "uldArea": {
+    "x": 5.50,
+    "z": 8.00,
+    "width": 0.63,
+    "depth": 0.55,
+    "comment": "ULD staging area, top middle"
+  },
+
+  "tugRoute": {
+    "x": 5.50,
+    "z": 7.80,
+    "length": 3.36,
+    "width": 0.40,
+    "estimated": true,
+    "comment": "Route from ULD to dock"
+  },
+
+  "dockingArea": {
+    "x": 8.90,
+    "z": 7.42,
+    "width": 2.10,
+    "depth": 1.58,
+    "comment": "Top-right zone"
+  },
+
+  "scanBelt": {
+    "x": 10.50,
+    "z": 1.00,
+    "width": 0.197,
+    "length": 6.00,
+    "estimated": true,
+    "comment": "Runs down right side, length estimated",
+    "qrArch": {
+      "relativeZ": 5.50,
+      "width": 0.30,
+      "height": 0.25,
+      "estimated": true
+    },
+    "manualScan": {
+      "relativeZ": 4.00,
+      "width": 0.25,
+      "depth": 0.20,
+      "estimated": true
+    },
+    "rejectBin": {
+      "relativeZ": 3.50,
+      "width": 0.15,
+      "depth": 0.15,
+      "height": 0.12,
+      "estimated": true,
+      "comment": "Scenery only, no interaction"
+    }
+  },
+
+  "cityLanes": {
+    "x": 8.70,
+    "startZ": 1.50,
+    "laneSpacing": 1.10,
+    "laneWidth": 2.00,
+    "laneDepth": 0.95,
+    "estimated": true,
+    "lanes": [
+      { "code": "MAA", "name": "Chennai", "z": 5.50 },
+      { "code": "BLR", "name": "Bengaluru", "z": 4.40 },
+      { "code": "BOM", "name": "Mumbai", "z": 3.30 },
+      { "code": "HYD", "name": "Hyderabad", "z": 2.20 }
+    ],
+    "comment": "Four lanes feeding trucks facing left"
+  },
+
+  "logisticsHub": {
+    "x": 4.50,
+    "z": 0.20,
+    "width": 2.00,
+    "depth": 0.80,
+    "height": 0.40,
+    "estimated": true,
+    "comment": "Bottom center, UPS Logistics Hub"
+  },
+
+  "sorting01": {
+    "x": 5.00,
+    "z": 3.00,
+    "width": 1.79,
+    "depth": 4.74,
+    "tableWidth": 1.08,
+    "tableDepth": 0.31,
+    "estimated": true,
+    "comment": "Central sorting zone feeding three delivery vans"
+  },
+
+  "cityLeft": {
+    "startX": 0,
+    "endX": 3.21,
+    "startZ": 0,
+    "endZ": 6.00,
+    "zones": [
+      {
+        "name": "residential",
+        "x": 0.10,
+        "z": 5.20,
+        "width": 1.10,
+        "depth": 0.85,
+        "estimated": true
+      },
+      {
+        "name": "civicRetail",
+        "x": 0.10,
+        "z": 4.20,
+        "width": 1.65,
+        "depth": 0.80,
+        "buildings": ["Civic & Retail"],
+        "estimated": true
+      },
+      {
+        "name": "supermarket",
+        "x": 0.10,
+        "z": 3.40,
+        "width": 0.55,
+        "depth": 0.55,
+        "height": 0.45,
+        "estimated": true
+      },
+      {
+        "name": "healthShops",
+        "x": 0.10,
+        "z": 2.40,
+        "width": 1.10,
+        "depth": 0.80,
+        "buildings": ["Hospital & Pharmacy"],
+        "estimated": true
+      },
+      {
+        "name": "fireStation",
+        "x": 0.10,
+        "z": 1.40,
+        "width": 0.55,
+        "depth": 0.55,
+        "height": 0.50,
+        "estimated": true
+      },
+      {
+        "name": "indianRestaurant",
+        "x": 1.80,
+        "z": 2.60,
+        "width": 0.55,
+        "depth": 0.40,
+        "height": 0.35,
+        "estimated": true
+      },
+      {
+        "name": "industrial",
+        "x": 0.10,
+        "z": 0.40,
+        "width": 2.00,
+        "depth": 0.80,
+        "estimated": true
+      }
+    ],
+    "roads": [
+      { "name": "road1", "x": 1.20, "z": 0, "width": 0.30, "length": 6.00, "estimated": true },
+      { "name": "road2", "x": 2.40, "z": 0, "width": 0.30, "length": 6.00, "estimated": true },
+      { "name": "road3", "x": 3.00, "z": 0, "width": 0.30, "length": 4.00, "estimated": true }
+    ]
+  },
+
+  "vehicles": {
+    "truck": {
+      "width": 0.80,
+      "depth": 0.31,
+      "height": 0.28,
+      "estimated": true,
+      "comment": "Height estimated"
+    },
+    "van": {
+      "length": 0.35,
+      "width": 0.18,
+      "height": 0.16,
+      "estimated": true,
+      "comment": "Width and height estimated"
+    },
+    "tug": {
+      "width": 0.30,
+      "depth": 0.20,
+      "height": 0.15,
+      "estimated": true
+    },
+    "car": {
+      "width": 0.20,
+      "depth": 0.10,
+      "height": 0.08,
+      "estimated": true
+    }
+  },
+
+  "props": {
+    "uld": {
+      "width": 0.63,
+      "depth": 0.55,
+      "height": 0.55,
+      "estimated": true,
+      "comment": "Height estimated as cube"
+    },
+    "palm": {
+      "trunkRadius": 0.02,
+      "crownRadius": 0.15,
+      "height": 0.45,
+      "estimated": true,
+      "comment": "Crown radius estimated"
+    },
+    "streetlamp": {
+      "poleRadius": 0.01,
+      "height": 0.28,
+      "lightRadius": 0.03,
+      "estimated": true
+    },
+    "gardenLamp": {
+      "height": 0.18,
+      "estimated": false
+    },
+    "person": {
+      "height": 0.10,
+      "width": 0.03,
+      "estimated": true
+    },
+    "flower": {
+      "height": 0.05,
+      "radius": 0.03,
+      "estimated": true
+    }
+  },
+
+  "heroParcel": {
+    "width": 0.079,
+    "depth": 0.059,
+    "height": 0.052,
+    "displayScale": 2.0,
+    "haloColor": "#FFB347",
+    "haloIntensity": 0.8,
+    "comment": "Drawn at 2x with soft amber halo for visibility"
+  },
+
+  "buildings": {
+    "small": { "width": 0.40, "depth": 0.55, "height": 0.55 },
+    "medium": { "width": 0.40, "depth": 0.55, "height": 1.10 },
+    "large": { "width": 0.60, "depth": 0.55, "height": 1.65 },
+    "hospital": { "width": 0.50, "depth": 0.55, "height": 1.10 }
+  },
+
+  "openManeuvering": {
+    "x": 3.50,
+    "z": 5.50,
+    "width": 4.00,
+    "depth": 2.00,
+    "comment": "Open space for tug/truck access between airport and city"
+  }
+}
