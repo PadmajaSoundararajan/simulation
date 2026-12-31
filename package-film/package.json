@@ -1,0 +1,22 @@
+{
+  "name": "package-film",
+  "version": "1.0.0",
+  "description": "Cinematic Package Journey - Airport logistics & smart city 3D digital twin",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "capture": "node render/capture.js",
+    "encode": "node render/encode.js",
+    "check-videos": "node render/check_videos.js",
+    "render-all": "npm run capture && npm run encode && npm run check-videos"
+  },
+  "dependencies": {
+    "three": "^0.160.0"
+  },
+  "devDependencies": {
+    "puppeteer": "^21.6.0",
+    "vite": "^5.0.10"
+  }
+}
